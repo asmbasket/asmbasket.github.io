@@ -388,10 +388,13 @@ h3.sub{margin:20px 0 0;font:600 15px Oswald,sans-serif;text-transform:uppercase;
 
 <div id="gLogin" class="gate hide"><div class="card">
   <img src="logo.webp" alt="" width="120" height="120">
-  <h2>QG du club</h2><p>Réservé au bureau, aux entraîneurs et à la commission technique.</p>
-  <button class="pri" id="gBtn">Continuer avec Google</button>
+  <h2>QG du club</h2><p>Réservé aux licenciés, aux parents et aux bénévoles de l'AS La Madeleine.</p>
+  <form id="pwForm"><input type="email" id="pwMail" required placeholder="prenom@exemple.fr" autocomplete="email" aria-label="E-mail"><input type="password" id="pwPass" required minlength="6" placeholder="Mot de passe (6 caractères minimum)" autocomplete="current-password" aria-label="Mot de passe"><button class="pri">Se connecter</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="sm" id="pwNew">Créer mon compte</button><button type="button" class="sm" id="pwReset">Mot de passe oublié</button></div></form>
+  <div id="altLogin"><p class="or">ou</p>
+  <button id="gBtn">Continuer avec Google</button>
   <p class="or">ou recevoir un lien de connexion par e-mail</p>
-  <form id="mailForm"><input type="email" id="mail" required placeholder="prenom@exemple.fr" autocomplete="email"><button>Recevoir le lien</button></form>
+  <form id="mailForm"><input type="email" id="mail" required placeholder="prenom@exemple.fr" autocomplete="email"><button>Recevoir le lien</button></form></div>
 </div></div>
 <div id="gWait" class="gate hide"><div class="card">
   <img src="logo.webp" alt="" width="120" height="120">
