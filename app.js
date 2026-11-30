@@ -306,17 +306,34 @@ function weekPosts(){
     const when=d===today?"Aujourd'hui":(new Date(d+"T12:00")-new Date(today+"T12:00"))/864e5===1?"Demain":"Ce "+jour;
     const txt=`ALERTE MATCHS · ${lab.toUpperCase()}\n${L.length} match${L.length>1?"s":""} pour l'AS La Madeleine !\n`+(dom.length?`\nÀ DOMICILE, salle de La Madeleine :\n`+dom.map(c=>`· ${c.match} ${c.team} contre ${c.opp}`).join("\n")+"\n":"")+(ext.length?`\nÀ L'EXTÉRIEUR :\n`+ext.map(c=>`· ${c.match} ${c.team} chez ${c.opp}`).join("\n")+"\n":"")+`\nVenez nombreux encourager nos équipes ! Allez La Madeleine !`;
     return`<article class="wk"><div class="k">${esc(when)} · alerte matchs</div><h3>${esc(lab)} : ${L.length} match${L.length>1?"s":""}</h3><div class="cols">${dom.length?`<div><h4>À domicile · salle de La Madeleine</h4><ul>${dom.map(c=>`<li><b>${esc(c.match)}</b>${esc(c.team)} contre ${esc(c.opp)}</li>`).join("")}</ul></div>`:""}${ext.length?`<div><h4>À l'extérieur</h4><ul>${ext.map(c=>`<li><b>${esc(c.match)}</b>${esc(c.team)} chez ${esc(c.opp)}</li>`).join("")}</ul></div>`:""}</div><p class="cta">${dom.length?"Venez nous soutenir à la salle !":"Soutenez nos équipes en déplacement !"}</p><button type="button" class="sm" data-copy="${esc(txt)}">Copier le texte pour Facebook / WhatsApp</button></article>`}).join("")}
+S.posters={};
+const posterTag=v=>v.hasImg?`<img class="poster" data-poster="${esc(v.id)}"${S.posters[v.id]?` src="${S.posters[v.id]}"`:""} alt="Affiche : ${esc(v.title)}" loading="lazy">`:"";
+const addPosterBtn=v=>v.hasImg?"":`<label class="sm x addp" style="cursor:pointer">Ajouter une affiche<input type="file" accept="image/*" data-addp="${esc(v.id)}" hidden></label>`;
 function renderEvents(){
   $("wkPosts").innerHTML=weekPosts();
   const ev=S.events.filter(v=>v.kind!=="actu"),news=S.events.filter(v=>v.kind==="actu").sort((a,b)=>b.date.localeCompare(a.date));
-  const row=v=>{const x=new Date(v.date+"T12:00");return`<div class="ev"><div class="d">${x.getDate()}<span>${MOIS[x.getMonth()]}</span></div><div><h3>${esc(v.title)}</h3><div class="note">${[v.place,v.owner&&("Responsable : "+v.owner)].filter(Boolean).map(esc).join(" · ")}</div>${v.notes?`<p style="margin:6px 0 0">${esc(v.notes)}</p>`:""}</div><button class="sm x" data-dele="${esc(v.id)}">Suppr.</button></div>`};
+  const row=v=>{const x=new Date(v.date+"T12:00");return`<div class="ev"><div class="d">${x.getDate()}<span>${MOIS[x.getMonth()]}</span></div><div><h3>${esc(v.title)}</h3><div class="note">${[v.place,v.owner&&("Responsable : "+v.owner)].filter(Boolean).map(esc).join(" · ")}</div>${v.notes?`<p style="margin:6px 0 0">${esc(v.notes)}</p>`:""}${posterTag(v)}</div><div style="display:grid;gap:6px">${addPosterBtn(v)}<button class="sm x" data-dele="${esc(v.id)}">Suppr.</button></div></div>`};
   const up=ev.filter(v=>v.date>=today).sort((a,b)=>a.date.localeCompare(b.date)),past=ev.filter(v=>v.date<today).sort((a,b)=>b.date.localeCompare(a.date));
   $("evList").innerHTML=(up.length?up.map(row).join(""):'<div class="empty">Aucun événement à venir.</div>')+(past.length?`<details><summary class="note">Événements passés (${past.length})</summary>${past.map(row).join("")}</details>`:"");
-  $("newsList").innerHTML=news.length?news.map(v=>`<div class="news"><div class="note">${esc(dayLabel(v.date))}</div><h3>${esc(v.title)}</h3>${v.notes?`<p>${esc(v.notes)}</p>`:""}<button class="sm x" data-dele="${esc(v.id)}">Suppr.</button></div>`).join(""):'<div class="empty">Pas encore d\'actu publiée.</div>'}
+  $("newsList").innerHTML=news.length?news.map(v=>`<div class="news"><div class="note">${esc(dayLabel(v.date))}</div><h3>${esc(v.title)}</h3>${posterTag(v)}${v.notes?`<p>${esc(v.notes)}</p>`:""}<div style="display:flex;gap:6px;margin-top:6px">${addPosterBtn(v)}<button class="sm x" data-dele="${esc(v.id)}">Suppr.</button></div></div>`).join(""):'<div class="empty">Pas encore d\'actu publiée.</div>';
+  loadPosters()}
+async function loadPosters(){for(const im of document.querySelectorAll("#v-evenements img[data-poster]:not([src])")){const id=im.dataset.poster;
+  if(!(id in S.posters)){S.posters[id]="";try{const d=await getDoc(doc(db,"posters",id));S.posters[id]=d.exists()?d.data().img:""}catch{}}
+  if(S.posters[id])document.querySelectorAll(`#v-evenements img[data-poster="${CSS.escape(id)}"]`).forEach(x=>x.src=S.posters[id])}}
+async function shrinkImage(file){const bmp=await createImageBitmap(file);let max=1280,q=0.82,url="";
+  for(let i=0;i<7;i++){const k=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);url=c.toDataURL("image/jpeg",q);if(url.length<700000)return url;max=Math.round(max*0.82);q=Math.max(0.6,q-0.06)}
+  return url.length<900000?url:null}
+async function savePoster(id,file){const url=await shrinkImage(file).catch(()=>null);if(!url){toast("Image illisible ou trop lourde");return false}
+  const ok=await safe(setDoc(doc(db,"posters",id),{img:url}));if(ok===false)return false;S.posters[id]=url;await safe(updateDoc(doc(db,"events",id),{hasImg:true}));return true}
+$("e_img").onchange=async e=>{const f=e.target.files[0];show("e_prev",!!f);if(f){const u=await shrinkImage(f).catch(()=>null);if(u)$("e_prev").src=u;else{toast("Image illisible");show("e_prev",false)}}};
 $("v-evenements").addEventListener("click",async e=>{const c=e.target.closest("[data-copy]");if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast("Texte copié : collez-le sur Facebook ou WhatsApp")}catch{toast("Copie impossible sur cet appareil")}return}
-  const b=e.target.closest("[data-dele]");if(b){b.disabled=true;await safe(deleteDoc(doc(db,"events",b.dataset.dele)))}});
-$("evForm").onsubmit=async e=>{e.preventDefault();
-  if(await safe(addDoc(collection(db,"events"),{kind:$("e_kind").value,date:$("e_date").value,title:$("e_title").value.trim(),place:$("e_place").value.trim(),owner:$("e_owner").value.trim(),notes:$("e_notes").value.trim()}))!==false)e.target.reset()};
+  const p=e.target.closest("img.poster[src]");if(p&&p.id!=="e_prev"){const z=document.createElement("div");z.className="pzoom";z.innerHTML=`<img src="${p.src}" alt="">`;z.onclick=()=>z.remove();document.body.appendChild(z);return}
+  const b=e.target.closest("[data-dele]");if(b){b.disabled=true;const id=b.dataset.dele;const v=S.events.find(x=>x.id===id);if(await safe(deleteDoc(doc(db,"events",id)))!==false&&v?.hasImg)safe(deleteDoc(doc(db,"posters",id)))}});
+$("v-evenements").addEventListener("change",async e=>{const i=e.target.closest("[data-addp]");if(!i||!i.files[0])return;toast("Envoi de l'affiche…");if(await savePoster(i.dataset.addp,i.files[0]))toast("Affiche ajoutée")});
+$("evForm").onsubmit=async e=>{e.preventDefault();const f=$("e_img").files[0];$("e_btn").disabled=true;
+  try{const ref=await safe(addDoc(collection(db,"events"),{kind:$("e_kind").value,date:$("e_date").value,title:$("e_title").value.trim(),place:$("e_place").value.trim(),owner:$("e_owner").value.trim(),notes:$("e_notes").value.trim()}));
+    if(ref!==false&&ref){if(f){toast("Envoi de l'affiche…");await savePoster(ref.id,f)}e.target.reset();show("e_prev",false);toast("Publié")}}finally{$("e_btn").disabled=false}};
 
 /* ---------- Tâches ---------- */
 function renderTasks(){
