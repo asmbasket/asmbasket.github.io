@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, SUPER_ADMIN } from "./config.js";
 import { SEED } from "./seed.js";
@@ -31,6 +31,15 @@ $("mailForm").onsubmit=async e=>{e.preventDefault();const m=$("mail").value.trim
   try{await sendSignInLinkToEmail(auth,m,{url:location.origin+location.pathname,handleCodeInApp:true});localStorage.setItem("asmMail",m);toast("Lien envoyé à "+m+". Ouvrez-le sur cet appareil.")}catch(err){toast("Envoi impossible : "+(err.code||""))}};
 async function finishEmailLink(m){try{await signInWithEmailLink(auth,m,location.href);localStorage.removeItem("asmMail");history.replaceState(null,"",location.pathname)}catch(err){toast("Lien invalide ou expiré")}}
 if(isSignInWithEmailLink(auth,location.href)){const m=localStorage.getItem("asmMail");if(m)finishEmailLink(m);else{show("gConfirm",true);$("confForm").onsubmit=e=>{e.preventDefault();show("gConfirm",false);finishEmailLink($("confMail").value.trim())}}}
+const AUTHERR={"auth/invalid-credential":"E-mail ou mot de passe incorrect. Pas encore de mot de passe ? Touchez « Mot de passe oublié » pour en créer un.","auth/wrong-password":"Mot de passe incorrect.","auth/user-not-found":"Aucun compte avec cet e-mail : touchez « Créer mon compte ».","auth/email-already-in-use":"Ce compte existe déjà : connectez-vous, ou touchez « Mot de passe oublié » pour choisir un mot de passe.","auth/weak-password":"Mot de passe trop court (6 caractères minimum).","auth/invalid-email":"Adresse e-mail invalide.","auth/too-many-requests":"Trop d'essais : réessayez dans quelques minutes.","auth/operation-not-allowed":"La connexion par mot de passe n'est pas encore activée par le club."};
+const authMsg=e=>AUTHERR[e?.code]||("Connexion impossible : "+(e?.code||""));
+$("pwForm").onsubmit=async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("pwMail").value.trim(),$("pwPass").value)}catch(err){toast(authMsg(err))}};
+$("pwNew").onclick=async()=>{const m=$("pwMail").value.trim(),p=$("pwPass").value;if(!m||p.length<6){toast("Saisissez votre e-mail et un mot de passe de 6 caractères minimum, puis touchez « Créer mon compte »");return}
+  try{await createUserWithEmailAndPassword(auth,m,p)}catch(err){toast(authMsg(err))}};
+$("pwReset").onclick=async()=>{const m=$("pwMail").value.trim();if(!m){toast("Saisissez d'abord votre e-mail");return}
+  try{await sendPasswordResetEmail(auth,m);toast("E-mail envoyé à "+m+" pour choisir un mot de passe (pensez aux spams)")}catch(err){toast(authMsg(err))}};
+/* Sur iPhone, l'appli installée sur l'écran d'accueil ne sait pas ouvrir la fenêtre Google : on y propose seulement le mot de passe. */
+if((/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))&&(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches))show("altLogin",false);
 $("logout").onclick=$("logout2").onclick=()=>signOut(auth);
 
 onAuthStateChanged(auth,async u=>{
