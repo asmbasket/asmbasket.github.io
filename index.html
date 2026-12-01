@@ -223,7 +223,26 @@ h3.sub{margin:20px 0 0;font:600 15px Oswald,sans-serif;text-transform:uppercase;
 .prod select,.prod input{width:100%}.prod .row{display:flex;gap:6px}.prod .row>*{flex:1}.prod button{margin-top:auto}
 @media(max-width:600px){.shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.prod h3{font-size:17px}.prod .in{padding:9px}}
 .cart{margin-top:22px;background:#111;color:#fff;padding:16px;border-left:8px solid var(--red)}.cart h3{color:#fff;margin:0 0 8px}.cart li{padding:3px 0}.cart .tot{font:700 24px Oswald,sans-serif}
-.cart .rm{color:#fff;border-color:#555}.cart a.btn{display:inline-block;background:var(--red);color:#fff;padding:9px 14px;font:600 15px Oswald,sans-serif;text-transform:uppercase;text-decoration:none;margin:8px 8px 0 0}.clEdit{margin-top:14px}.clEdit summary{cursor:pointer;font-weight:600;padding:6px 0}
+.cart .rm{color:#fff;border-color:#555}.cart a.btn{display:inline-block;background:var(--red);color:#fff;padding:9px 14px;font:600 15px Oswald,sans-serif;text-transform:uppercase;text-decoration:none;margin:8px 8px 0 0}.slot{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-left:5px solid var(--line);background:var(--panel);margin:6px 0}
+.slot.open{border-left-color:var(--red)}.slot.open .who{color:var(--redInk);font-weight:700}
+.slot .ty{font:600 14px/1.2 Oswald,sans-serif;text-transform:uppercase}.slot .ty small{display:block;font:400 13px system-ui,sans-serif;text-transform:none;color:var(--mut)}
+.slot .src{font-size:12px;color:var(--mut)}.slot form{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.slot form input{min-width:0;flex:1}
+@media(max-width:600px){.slot{grid-template-columns:minmax(0,1fr)}.slot>div:last-child{display:flex;gap:6px}}
+.tucard{background:var(--panel);padding:16px;border-top:5px solid var(--red)}.tucard h3{font-size:24px;margin:0 0 8px}
+.vid{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;background:#111;color:#bbb;display:grid;place-items:center;text-align:center;margin:12px 0;font-size:14px;padding:10px}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0}.quiz button.ok{background:#1d7a3a;color:#fff;border-color:#1d7a3a}.quiz button.ko{background:var(--red);color:#fff;border-color:var(--red)}
+.cattab{width:100%;border-collapse:collapse;margin:8px 0}.cattab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.cattab td:first-child{font:600 15px Oswald,sans-serif;white-space:nowrap}
+.btnlinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btnlinks a{display:inline-block;padding:9px 14px;font:600 14px Oswald,sans-serif;text-transform:uppercase;text-decoration:none;border:2px solid var(--blk);color:var(--ink)}.btnlinks a.pri{background:var(--red);border-color:var(--red);color:#fff}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}.ex .vid{max-width:360px;margin:8px 0 0}
+.ex button.done{background:#1d7a3a;color:#fff;border-color:#1d7a3a}
+.court{position:relative;width:100%;max-width:420px;aspect-ratio:340/300;background:#e9c89a;border:3px solid #111;overflow:hidden;margin:10px 0}
+.court .ln{position:absolute;border:2px solid #fff;box-sizing:border-box}
+.court .pbp{position:absolute;padding:0;width:9%;aspect-ratio:1;margin:-4.5% 0 0 -4.5%;border-radius:50%;background:var(--red);color:#fff;font:700 15px/1 Oswald,sans-serif;display:grid;place-items:center;border:2px solid #111;transition:left .9s ease-in-out,top .9s ease-in-out;z-index:2}
+.court .ball{position:absolute;width:4.5%;aspect-ratio:1;margin:-1% 0 0 1.5%;border-radius:50%;background:#f28c28;border:2px solid #111;transition:left .9s ease-in-out,top .9s ease-in-out;z-index:3}
+.court .hoop{position:absolute;left:50%;top:9.33%;width:5%;aspect-ratio:1;margin:-2.5% 0 0 -2.5%;border:3px solid var(--red);border-radius:50%}
+.pbctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pbcap{font-weight:600;min-height:2.6em;margin:6px 0}
+.clEdit{margin-top:14px}.clEdit summary{cursor:pointer;font-weight:600;padding:6px 0}
 @media(max-width:600px){.sw{opacity:.35}.stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.st b{width:52px;height:52px;font-size:23px}.st span{font-size:13px}.conv{grid-template-columns:4.6em minmax(0,1fr)}.conv .t{font-size:26px}.conv .acts{grid-column:1/-1;justify-content:flex-start}.conv .m{grid-column:2}}
 @media(prefers-reduced-motion:no-preference){.conv,.msg,.match{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateX(-6px)}}}
 </style>
@@ -245,6 +264,9 @@ h3.sub{margin:20px 0 0;font:600 15px Oswald,sans-serif;text-transform:uppercase;
   <a href="#echanges" data-v="echanges">Échanges coachs</a>
   <a href="#taches" data-v="taches">Tâches et agenda</a>
   <a href="#salle" data-v="salle">Tours de salle</a>
+  <a href="#plannings" data-v="plannings">Plannings</a>
+  <a href="#tutos" data-v="tutos">Tutos</a>
+  <a href="#playbook" data-v="playbook">Playbook</a>
   <a href="#club" data-v="club">Le club</a>
   <a href="#boutique" data-v="boutique">Boutique</a>
   <a href="#membres" data-v="membres" id="navMembres" class="hide">Membres</a>
@@ -363,6 +385,37 @@ h3.sub{margin:20px 0 0;font:600 15px Oswald,sans-serif;text-transform:uppercase;
     <textarea id="dPaste" placeholder="28/11/2026&#9;13h30&#9;U9F - ASC Trignac&#9;Léa, Tom&#9;Paul, Marie&#9;Jean"></textarea>
     <div><button type="button" class="pri" id="dImport">Importer</button> <span class="note" id="dImportNote"></span></div>
   </div></details>
+</section>
+
+<section id="v-plannings" class="hide">
+  <div class="bar"><div><h2>Plannings bénévoles</h2><p class="note">Bar, voitures, table de marque, arbitrage, goûters : qui fait quoi, et ce qu'il reste à pourvoir.</p></div>
+    <label class="teamPick">Qui <select id="plWho" aria-label="Filtrer par personne"></select></label></div>
+  <div id="plList"></div>
+  <details class="w"><summary>Ajouter un créneau</summary>
+  <form class="form" id="plForm">
+    <label>Date<input type="date" id="pl_date" required></label>
+    <label>Type<select id="pl_type"><option>Bar</option><option>Voiture</option><option>Table de marque</option><option>Arbitrage</option><option>Goûter</option><option>Autre</option></select></label>
+    <label>Équipe<select id="pl_team"></select></label>
+    <label>Horaire<input id="pl_time" placeholder="14h00 - 16h00"></label>
+    <label>Personne (vide = à pourvoir)<input id="pl_person" list="peopleList"></label>
+    <label class="full">Détail<input id="pl_detail" placeholder="3 places, RDV parking de la salle"></label>
+    <div class="full"><button class="pri">Ajouter le créneau</button></div>
+  </form></details>
+</section>
+
+<section id="v-tutos" class="hide">
+  <div class="bar"><div><h2>Tutos</h2><p class="note">Apprendre l'arbitrage et progresser à la maison.</p></div></div>
+  <div class="chips" id="tuTabs"><button type="button" class="on" data-tu="arb">Formation arbitrage</button><button type="button" data-tu="home">Progresser à la maison</button></div>
+  <div id="tuArb"><div class="chips" id="tuRules"></div><div id="tuCard"></div></div>
+  <div id="tuHome" class="hide"></div>
+</section>
+
+<section id="v-playbook" class="hide">
+  <div class="bar"><div><h2>Playbook</h2><p class="note">Repères de jeu de la commission technique, par catégorie.</p></div></div>
+  <div class="chips" id="pbCats"></div>
+  <div id="pbBody"></div>
+  <h3 class="sub">Toutes catégories</h3>
+  <div class="orgs" id="pbAll"></div>
 </section>
 
 <section id="v-club" class="hide">
