@@ -57,7 +57,7 @@ onAuthStateChanged(auth,async u=>{
     show("gWait",!ok);show("app",ok);document.body.classList.toggle("player",isPlayer());
     if(!ok){setStatus("accès en attente de validation");return}
     if(started&&prev!==S.role){location.reload();return}
-    ["echanges","taches"].forEach(v=>document.querySelector(`nav a[data-v=${v}]`).classList.toggle("hide",isPlayer()));
+    ["echanges","taches","plannings","tutos","playbook"].forEach(v=>document.querySelector(`nav a[data-v=${v}]`).classList.toggle("hide",isPlayer()));
     show("navMembres",isAdmin());route();loadMe();if(!started){started=true;start()}},()=>{show("gWait",true)}));
 });
 
@@ -317,7 +317,7 @@ async function importSeed(){const b=writeBatch(db);for(const [col,docs] of Objec
 
 /* ---------- Navigation ---------- */
 const VIEWS=["evenements","convocations","matchs","echanges","plannings","tutos","playbook","club","boutique","taches","salle","membres"];
-function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(v==="membres"&&!isAdmin())||(isPlayer()&&["echanges","taches"].includes(v)))v="evenements";
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(v==="membres"&&!isAdmin())||(isPlayer()&&["echanges","taches","plannings","tutos","playbook"].includes(v)))v="evenements";
   VIEWS.forEach(x=>show("v-"+x,x===v));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v))}
 addEventListener("hashchange",route);
 
