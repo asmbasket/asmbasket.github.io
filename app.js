@@ -69,7 +69,8 @@ function start(){
   live("conv","conv",()=>{renderConv();renderTally();renderProfile();renderEvents()});
   live("matches","matches",()=>{renderMatches();renderTally();renderWeek();renderProfile()});
   live("events","events",()=>{renderEvents();renderWeek();renderProfile()});
-  live("duties","duties",()=>{renderDuties();renderWeek();renderProfile()});
+  live("duties","duties",()=>{renderDuties();renderWeek();renderProfile();renderPlannings()});
+  live("creneaux","creneaux",renderPlannings);
   if(!isPlayer()){
     live("msgs","msgs",()=>{renderCats();renderMsgs()});
     if(isCT())live("ctmsgs","ctmsgs",()=>{renderCats();renderMsgs()});
@@ -77,7 +78,7 @@ function start(){
     live("meetings","meetings",()=>{renderMeetings();renderWeek();renderProfile()});
     live("people","people",()=>{renderClub();S.pmap=Object.fromEntries(S.people.map(p=>[p.id,p]));$("peopleList").innerHTML=S.people.map(p=>`<option value="${esc(p.prenom+" "+p.nom+" · "+p.id)}">`).join("");loadMe();if(isAdmin())renderMembers()});
   }
-  unsubs.push(onSnapshot(collection(db,"meta"),qs=>{const t={};qs.docs.forEach(d=>{const x=d.data();if(d.id==="club"){S.club=x;return}if(d.id.startsWith("cl_"))t[x.team||d.id.slice(3)]=x;else if(d.id==="classement"){const k=x.team||String(x.title||"").split(" · ")[0].trim();if(k&&!t[k])t[k]=x}});S.tables=t;renderMatches();renderClub()},()=>{}));
+  unsubs.push(onSnapshot(collection(db,"meta"),qs=>{const t={};qs.docs.forEach(d=>{const x=d.data();if(d.id==="club"){S.club=x;return}if(d.id==="tutos"){S.tutos=x;renderTutos();return}if(d.id==="playbook"){S.pbx=x;renderPlaybook();return}if(d.id.startsWith("cl_"))t[x.team||d.id.slice(3)]=x;else if(d.id==="classement"){const k=x.team||String(x.title||"").split(" · ")[0].trim();if(k&&!t[k])t[k]=x}});S.tables=t;renderMatches();renderClub()},()=>{}));
   if(isAdmin())live("members","members",renderMembers);
 }
 /* ---------- Mon profil ---------- */
@@ -91,7 +92,7 @@ async function loadMe(){
   const name=p?p.prenom+" "+p.nom:(S.user.displayName||S.user.email);
   $("whoName").textContent=name;
   $("meLic").textContent=p?"Licence "+p.licence+(S.myPeople.length>1?" · "+S.myPeople.length+" profils":""):(isAdmin()?"Licence à relier dans Membres":"");
-  $("meAv").textContent=initials(p?p.prenom+" "+p.nom:name);renderProfile();renderMatches();
+  $("meAv").textContent=initials(p?p.prenom+" "+p.nom:name);renderProfile();renderMatches();renderPlannings();renderTutos();if(!S.pbPicked){S.pbCat=null;renderPlaybook()}
 }
 function setActive(pid){try{localStorage.setItem("asmActive",pid);localStorage.removeItem("asmTeam")}catch{}S.team=null;loadMe()}
 function myTeams(){const p=S.person;return p?[...new Set([...(p.equipes||[]),...(p.coach||[])])]:[]}
@@ -173,6 +174,127 @@ renderShop();
 async function loadShopImgs(){try{const d=await getDoc(doc(db,"assets","shop"));if(d.exists()){const x=d.data();if(x.v!==S.shopImg?.v){S.shopImg={...x.img,v:x.v};try{localStorage.setItem("asmShopImg",JSON.stringify(S.shopImg))}catch{}renderShop()}}}catch{}}
 window.asmPutAsset=async(id,data)=>{if(!isAdmin())return"réservé aux admins";await setDoc(doc(db,"assets",id),data);await loadShopImgs();return"ok"};
 
+/* ---------- Plannings bénévoles ---------- */
+S.creneaux=[];
+const nameParts=s=>String(s||"").split(/\s*(?:,|\/|&|\+|;|\bet\b)\s*/i).map(x=>x.trim()).filter(x=>x&&x!=="-");
+function plItems(){
+  const own=S.creneaux.filter(c=>c.date>=today).map(c=>({...c,src:"club"}));
+  const fromDuty=[];(S.duties||[]).filter(d=>d.date>=today).forEach(d=>{
+    fromDuty.push({id:"d_a_"+d.id,date:d.date,time:d.time||"",type:"Arbitrage",team:d.match||"",person:d.arb||"",src:"salle"});
+    fromDuty.push({id:"d_t_"+d.id,date:d.date,time:d.time||"",type:"Table de marque",team:d.match||"",person:d.table||"",src:"salle"})});
+  return [...own,...fromDuty].sort((a,b)=>a.date.localeCompare(b.date)||tmin(a.time)-tmin(b.time))}
+function familyNames(){return (S.myPeople||[]).map(p=>p.prenom).filter(Boolean)}
+function renderPlannings(){
+  if(!$("plList"))return;const items=plItems(),sel=$("plWho"),cur=sel.value||S.plWho||"";
+  const names=[...new Set(items.flatMap(i=>nameParts(i.person)))].sort((a,b)=>a.localeCompare(b));
+  const fam=familyNames();
+  sel.innerHTML=`<option value="">Tout le monde</option><option value="__open">À pourvoir</option>${fam.length?`<option value="__fam">Ma famille (${esc(fam.join(", "))})</option>`:""}${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}`;
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";
+  const w=sel.value;S.plWho=w;
+  const list=items.filter(i=>{if(!w)return true;if(w==="__open")return !i.person.trim();const ps=nameParts(i.person).map(norm);
+    if(w==="__fam")return fam.some(f=>ps.some(p=>p.split(/\s+/).includes(norm(f))));return ps.includes(norm(w))});
+  if(!list.length){$("plList").innerHTML=`<div class="empty">${w?"Aucun créneau pour ce choix.":"Aucun créneau à venir."}</div>`;return}
+  let out="",d="";
+  for(const i of list){if(i.date!==d){d=i.date;out+=`<div class="day">${esc(dayLabel(d))}</div>`}
+    const open=!i.person.trim();
+    out+=`<div class="slot${open?" open":""}"><div class="ty">${esc(i.type)}<small>${esc(i.time||"")}</small></div><div><div><b>${esc(i.team||"Club")}</b>${i.detail?` · ${esc(i.detail)}`:""}</div><div class="who">${open?"À pourvoir":esc(i.person)}</div>${i.src==="salle"?'<div class="src">Depuis les tours de salle</div>':""}<div class="take hide" id="tk-${esc(i.id)}"></div></div>
+    <div>${open&&i.src==="club"?`<button class="sm pri" data-take="${esc(i.id)}">Je prends</button>`:""}${i.src==="club"?`<button class="sm x" data-delc="${esc(i.id)}">Suppr.</button>`:""}</div></div>`}
+  $("plList").innerHTML=out}
+$("plWho").onchange=renderPlannings;
+$("pl_team").innerHTML=["Club",...CATS].map(t=>`<option>${esc(t)}</option>`).join("");
+$("plList").addEventListener("click",async e=>{const t=e.target.closest("[data-take]");if(t){const id=t.dataset.take,box=$("tk-"+id);const def=S.person?S.person.prenom+" "+S.person.nom:"";
+    box.innerHTML=`<form data-takef="${esc(id)}"><input required value="${esc(def)}" placeholder="Votre nom ou celui de votre enfant" aria-label="Nom"><button class="sm pri">Valider</button></form>`;show("tk-"+id,true);box.querySelector("input").focus();return}
+  const dl=e.target.closest("[data-delc]");if(dl){dl.disabled=true;await safe(deleteDoc(doc(db,"creneaux",dl.dataset.delc)))}});
+$("plList").addEventListener("submit",async e=>{const f=e.target.closest("[data-takef]");if(!f)return;e.preventDefault();const n=f.querySelector("input").value.trim();if(!n)return;
+  if(await safe(updateDoc(doc(db,"creneaux",f.dataset.takef),{person:n}))!==false)toast("Merci "+n+" !")});
+$("plForm").onsubmit=async e=>{e.preventDefault();
+  if(await safe(addDoc(collection(db,"creneaux"),{date:$("pl_date").value,type:$("pl_type").value,team:$("pl_team").value,time:$("pl_time").value.trim(),person:$("pl_person").value.replace(/\s·\s\S+$/,"").trim(),detail:$("pl_detail").value.trim()}))!==false){e.target.reset();toast("Créneau ajouté")}};
+
+/* ---------- Tutos ---------- */
+const TU_RULES=[["marcher","Le marcher"],["reprise","Reprise de dribble"],["retour","Retour en zone"],["3sec","3 secondes"],["fautes","Fautes"],["table","Table de marque"]];
+const TU0={marcher:{expl:"Une fois le ballon contrôlé (fin du dribble ou réception en mouvement), le joueur a droit à deux appuis pour s'arrêter, passer ou tirer. Au-delà, ou s'il déplace son pied de pivot, c'est un marcher.",q:"Après avoir arrêté son dribble en courant, combien d'appuis le joueur peut-il faire avant de passer ou tirer ?",opts:["1 appui","2 appuis","3 appuis"],ans:1}};
+const TU_CATS=[["U7 · U9 · U11","mini","Règlement national MiniBasket"],["U13 · U15","u13","Règlement FFBB jusqu'en U15 + comité 44"],["U18 · Seniors","u18","Règlement 5×5 + règlement de la compétition"]];
+const tuRule=id=>({expl:"",video:"",verif:"",q:"",opts:[],ans:0,mini:"",u13:"",u18:"Règle 5×5 générale",...(TU0[id]||{}),...((S.tutos||{}).rules||{})[id]});
+const ytId=u=>{const m=String(u||"").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:""};
+const vidBox=(u,label)=>{const id=ytId(u);return id?`<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(label)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`:`<div class="vid">Vidéo à venir${label?`<br><small>${esc(label)}</small>`:""}</div>`};
+S.tuRule="marcher";S.tuTab="arb";
+function renderTutos(){
+  if(!$("tuCard"))return;
+  $("tuRules").innerHTML=TU_RULES.map(([id,n])=>`<button type="button" class="${id===S.tuRule?"on":""}" data-rule="${id}">${esc(n)}</button>`).join("");
+  const R=tuRule(S.tuRule),name=TU_RULES.find(x=>x[0]===S.tuRule)[1],todo='<span class="note">[à rédiger]</span>';
+  $("tuCard").innerHTML=`<div class="tucard"><h3>${esc(name)}</h3><p>${R.expl?esc(R.expl):todo}</p>${vidBox(R.video,"Chaîne FFBB Formation")}
+  <p class="note">Vérifié conforme au règlement 2026 par : ${R.verif?`<b>${esc(R.verif)}</b>`:"[nom]"}</p>
+  <h3 class="sub">Quiz</h3>${R.q&&R.opts.length?`<div class="quiz"><p><b>${esc(R.q)}</b></p>${R.opts.map((o,i)=>`<button type="button" data-qa="${i}">${esc(o)}</button>`).join("")}<p class="note" id="qRes"></p></div>`:`<p>${todo}</p>`}
+  <h3 class="sub">Selon la catégorie</h3><table class="cattab">${TU_CATS.map(([lab,k,src])=>`<tr><td>${lab}</td><td>${R[k]?esc(R[k]):"[à remplir]"}<br><span class="note">Source : ${esc(src)}</span></td></tr>`).join("")}</table>
+  <div class="btnlinks"><a class="pri" href="https://www.ffbb.com/reglement-de-jeu" target="_blank" rel="noopener">Règle officielle FFBB</a><a href="https://www.ffbb.com/devenir-arbitre" target="_blank" rel="noopener">Devenir arbitre club</a></div>
+  ${isAdmin()?`<details style="margin-top:14px"><summary>Modifier cette fiche (admins)</summary><form class="form" id="tuForm" style="grid-template-columns:minmax(0,1fr)">
+    <label>Explication<textarea id="tu_expl" rows="4">${esc(R.expl)}</textarea></label><label>Lien vidéo YouTube<input id="tu_video" value="${esc(R.video)}" placeholder="https://www.youtube.com/watch?v=…"></label>
+    <label>Vérifié conforme par<input id="tu_verif" value="${esc(R.verif)}"></label><label>Question du quiz<input id="tu_q" value="${esc(R.q)}"></label>
+    <label>Réponses (une par ligne, mettez * devant la bonne)<textarea id="tu_opts" rows="3">${esc(R.opts.map((o,i)=>(i===R.ans?"*":"")+o).join("\n"))}</textarea></label>
+    ${TU_CATS.map(([lab,k])=>`<label>${lab}<textarea id="tu_${k}" rows="2">${esc(R[k])}</textarea></label>`).join("")}<div><button class="pri">Enregistrer la fiche</button></div></form></details>`:""}</div>`;
+  renderTuHome()}
+const TU_HOME=[["v","Dribble en V","3 × 30 s par main, regard levé","U9 → U18"],["mur","Mur de passes","50 passes à deux mains contre un mur","U9 → U15"],["pivot","Pied de pivot","Pivots avant / arrière sur une feuille","U11 → U18"],["tir","Tir de forme couché","30 tirs vers le plafond, coude aligné","U11 → U18"],["gain","Gainage","3 × 20 s planche + chaise contre le mur","U13 → U18"]];
+const tuDone=k=>{try{return localStorage.getItem("asmDone_"+k)==="1"}catch{return false}};
+function renderTuHome(){const H=(S.tutos||{}).home||{},defi=H.defi||"100 dribbles main faible sans perdre le ballon";
+  $("tuHome").innerHTML=`<article class="wk"><div class="k">Défi de la semaine</div><h3>${esc(defi)}</h3>${vidBox((H.videos||{}).defi,"")}<button type="button" class="sm${tuDone("defi")?" done":""}" data-done="defi">${tuDone("defi")?"Fait ✓":"Fait ?"}</button></article>
+  <p class="note">Exemples à valider par les coachs.</p>${TU_HOME.map(([k,n,d,c])=>`<div class="ex"><div><h3 style="font-size:20px;margin:0">${esc(n)}</h3><div>${esc(d)}</div><div class="note">${esc(c)}</div>${vidBox((H.videos||{})[k],"")}</div><button type="button" class="sm${tuDone(k)?" done":""}" data-done="${k}">${tuDone(k)?"Fait ✓":"Fait ?"}</button></div>`).join("")}`}
+$("v-tutos").addEventListener("click",e=>{const t=e.target.closest("[data-tu]");if(t){S.tuTab=t.dataset.tu;document.querySelectorAll("#tuTabs button").forEach(b=>b.classList.toggle("on",b===t));show("tuArb",S.tuTab==="arb");show("tuHome",S.tuTab==="home");return}
+  const r=e.target.closest("[data-rule]");if(r){S.tuRule=r.dataset.rule;renderTutos();return}
+  const q=e.target.closest("[data-qa]");if(q){const R=tuRule(S.tuRule),i=+q.dataset.qa;q.parentElement.querySelectorAll("[data-qa]").forEach(b=>b.classList.remove("ok","ko"));q.classList.add(i===R.ans?"ok":"ko");$("qRes").textContent=i===R.ans?"Bonne réponse !":"Raté, la bonne réponse est : "+R.opts[R.ans];return}
+  const d=e.target.closest("[data-done]");if(d){const k=d.dataset.done,v=!tuDone(k);try{localStorage.setItem("asmDone_"+k,v?"1":"0")}catch{}d.classList.toggle("done",v);d.textContent=v?"Fait ✓":"Fait ?"}});
+$("v-tutos").addEventListener("submit",async e=>{if(e.target.id!=="tuForm")return;e.preventDefault();
+  const L=$("tu_opts").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let ans=L.findIndex(s=>s.startsWith("*"));if(ans<0)ans=0;
+  const data={expl:$("tu_expl").value.trim(),video:$("tu_video").value.trim(),verif:$("tu_verif").value.trim(),q:$("tu_q").value.trim(),opts:L.map(s=>s.replace(/^\*\s*/,"")),ans,mini:$("tu_mini").value.trim(),u13:$("tu_u13").value.trim(),u18:$("tu_u18").value.trim()};
+  if(await safe(setDoc(doc(db,"meta","tutos"),{rules:{[S.tuRule]:data}},{merge:true}))!==false)toast("Fiche enregistrée")});
+renderTutos();
+
+/* ---------- Playbook ---------- */
+const PB_SYSTEMS=[
+ {id:"passecoupe",name:"Je passe, je coupe",cats:["U11","U13"],steps:[
+  {p:[[170,235],[60,170],[280,170],[40,60],[300,60]],b:0,t:"Placement : 1 a la balle en tête"},
+  {p:[[170,235],[60,170],[280,170],[40,60],[300,60]],b:1,t:"Je passe… (1 passe à 2)"},
+  {p:[[165,75],[60,170],[280,170],[40,60],[300,60]],b:1,t:"…je coupe vers le panier sans gêner le porteur"},
+  {p:[[290,120],[60,170],[175,235],[40,60],[300,60]],b:1,t:"Pas servi : je ressors vers un espace libre, 3 remplit la tête"},
+  {p:[[280,170],[60,170],[170,235],[40,60],[300,60]],b:2,t:"J'équilibre : 2 renverse sur 3, on recommence"}]},
+ {id:"libre",name:"Libre (3 mouvements)",cats:["U15","U18","Seniors"],steps:[
+  {p:[[254,232],[103,233],[24,32],[316,32],[219,134]],b:0,t:"Placement initial : 1 a la balle, 5 (Babar) au poste haut"},
+  {p:[[254,232],[103,233],[24,32],[318,105],[219,134]],b:3,t:"4 sort à l'aile et reçoit : il peut jouer son 1c1 ligne de fond"},
+  {p:[[232,165],[103,233],[24,32],[318,105],[214,128]],b:3,t:"1 emmène son défenseur dans l'écran de Babar"},
+  {p:[[165,62],[103,233],[24,32],[318,105],[218,130]],b:3,t:"1 change de rythme et coupe : passe sèche seulement si la ligne est ouverte"},
+  {p:[[26,32],[255,215],[87,206],[318,105],[205,62]],b:3,t:"1 ressort au coin, 3 et 2 rééquilibrent, Babar descend au poste"},
+  {p:[[26,32],[255,215],[87,206],[318,105],[205,62]],b:4,t:"4 sert Babar. Sinon : transfert à l'opposé et retour au placement"}]}];
+const PB_CATS=["U9","U11","U13","U15","U18","Seniors"];
+const PB_TXT={
+ U9:{intro:"Le playbook démarre en U11, contenu U9 à fournir par la commission technique."},
+ U11:{title:"Jeu placé : je passe, je coupe, je ressors, j'équilibre",head:"Règles d'or",list:["Après une passe, je ne reste pas immobile.","Je coupe vers le panier sans gêner le porteur.","Si je ne reçois pas la balle, je ressors vers un espace libre.","Si un partenaire attaque le panier, je m'écarte et ouvre un angle de passe.","J'adapte mon placement aux défenseurs et à mes coéquipiers."]},
+ U15:{title:"Principe de 3 mouvements répétable",head:"Principes",list:["Le porteur identifie son avantage et la position des aides défensives.","Les non-porteurs conservent le spacing et s'adaptent.","Le 5 adapte son placement à l'espace disponible.","Les écrans servent à libérer un partenaire ou créer un avantage.","Pas d'opportunité : on conserve le ballon et on recherche une nouvelle solution."],more:["Attaque de zone : fixer, attaquer les intervalles, surcharger","Zone press 1-2-1-1","Défense de zone 2-1-2"]}};
+PB_TXT.U13=PB_TXT.U11;PB_TXT.U18=PB_TXT.U15;PB_TXT.Seniors=PB_TXT.U15;
+const PB_ALL=[["Défense individuelle tout terrain",["Protéger le panier","Tenir son duel","Ne pas se faire battre dans l'axe","Boucher les espaces"]],["Montée de balle",["1 et 2 responsables de la montée de balle","3 court dans l'espace libre","4 et 5 courent large"]],["Perte de balle",["Protéger son panier","Contrôler le porteur au plus vite si le panier est couvert","Voir joueur et ballon, boucher les espaces"]]];
+const pbSystems=()=>[...PB_SYSTEMS,...((S.pbx||{}).systems||[])];
+S.pbCat=null;S.pbAnim={};
+function pbCourt(){return`<div class="hoop"></div><div class="ln" style="left:33.7%;top:0;width:32.6%;height:41.3%"></div><div class="ln" style="left:38%;top:28.6%;width:24%;height:25.4%;border-radius:50%;clip-path:inset(50% 0 0 0)"></div><div class="ln" style="left:5%;top:-39.6%;width:90%;height:97.3%;border-radius:50%"></div><div class="ln" style="left:-3px;bottom:-3px;width:calc(100% + 6px);height:0;border-width:2px 0 0"></div>`}
+function pbStop(){Object.values(S.pbAnim).forEach(a=>clearInterval(a.timer));S.pbAnim={}}
+function pbShow(sid,k){const sys=pbSystems().find(s=>s.id===sid),el=document.querySelector(`[data-court="${sid}"]`);if(!sys||!el)return;const st=sys.steps[k];
+  st.p.forEach(([x,y],i)=>{const d=el.querySelector(`[data-pl="${i}"]`);d.style.left=(x/340*100)+"%";d.style.top=(y/300*100)+"%"});
+  const [bx,by]=st.p[st.b];const ball=el.querySelector(".ball");ball.style.left=(bx/340*100)+"%";ball.style.top=(by/300*100)+"%";
+  const w=el.closest(".pbsys");w.querySelector(".pbstep").textContent=`Étape ${k+1} / ${sys.steps.length}`;w.querySelector(".pbcap").textContent=st.t}
+function pbPlay(sid){const sys=pbSystems().find(s=>s.id===sid);if(!sys)return;const a=S.pbAnim[sid]||(S.pbAnim[sid]={k:0});clearInterval(a.timer);
+  a.timer=setInterval(()=>{a.k=(a.k+1)%sys.steps.length;pbShow(sid,a.k)},1800);a.on=true;const b=document.querySelector(`[data-pbtoggle="${sid}"]`);if(b)b.textContent="Pause"}
+function pbPause(sid){const a=S.pbAnim[sid];if(a){clearInterval(a.timer);a.on=false}const b=document.querySelector(`[data-pbtoggle="${sid}"]`);if(b)b.textContent="Lecture"}
+function renderPlaybook(){
+  if(!$("pbBody"))return;pbStop();
+  if(!S.pbCat){const t=myTeams().map(x=>x.replace(/[FM]\d?$/,"").replace(/\s.*$/,""));S.pbCat=PB_CATS.find(c=>t.includes(c))||"U11"}
+  $("pbCats").innerHTML=PB_CATS.map(c=>`<button type="button" class="${c===S.pbCat?"on":""}" data-pbc="${c}">${c}</button>`).join("");
+  const T=PB_TXT[S.pbCat],sys=pbSystems().filter(s=>(s.cats||[]).includes(S.pbCat));
+  $("pbBody").innerHTML=T.intro?`<div class="empty">${esc(T.intro)}</div>`:`<div class="grid2"><div class="tucard"><h3>${esc(T.title)}</h3><h3 class="sub">${esc(T.head)}</h3><ol>${T.list.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${T.more?`<h3 class="sub">Aussi au programme (à animer plus tard)</h3><ul>${T.more.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</div>
+   <div>${sys.map(s=>`<div class="pbsys"><h3 class="sub">Système : ${esc(s.name)}</h3><div class="court" data-court="${esc(s.id)}">${pbCourt()}${[0,1,2,3,4].map(i=>`<div class="pbp" data-pl="${i}">${i+1}</div>`).join("")}<div class="ball"></div></div>
+     <div class="pbctl"><button type="button" class="sm pri" data-pbtoggle="${esc(s.id)}">Pause</button><span class="pbstep"></span></div><p class="pbcap"></p></div>`).join("")}</div></div>`;
+  $("pbAll").innerHTML=PB_ALL.map(([t,l])=>`<div class="org"><h3>${esc(t)}</h3><ol>${l.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`).join("");
+  sys.forEach(s=>{S.pbAnim[s.id]={k:0};pbShow(s.id,0);pbPlay(s.id)})}
+$("v-playbook").addEventListener("click",e=>{const c=e.target.closest("[data-pbc]");if(c){S.pbCat=c.dataset.pbc;S.pbPicked=true;renderPlaybook();return}
+  const t=e.target.closest("[data-pbtoggle]");if(t){const id=t.dataset.pbtoggle;(S.pbAnim[id]?.on?pbPause:pbPlay)(id)}});
+renderPlaybook();
+
 /* ---------- Appli installable ---------- */
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 let installEvt=null;const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -194,7 +316,7 @@ async function importSeed(){const b=writeBatch(db);for(const [col,docs] of Objec
   if(await safe(b.commit())!==false)toast("Données de départ importées")}
 
 /* ---------- Navigation ---------- */
-const VIEWS=["evenements","convocations","matchs","echanges","club","boutique","taches","salle","membres"];
+const VIEWS=["evenements","convocations","matchs","echanges","plannings","tutos","playbook","club","boutique","taches","salle","membres"];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(v==="membres"&&!isAdmin())||(isPlayer()&&["echanges","taches"].includes(v)))v="evenements";
   VIEWS.forEach(x=>show("v-"+x,x===v));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v))}
 addEventListener("hashchange",route);
